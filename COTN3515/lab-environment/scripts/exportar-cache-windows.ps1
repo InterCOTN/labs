@@ -33,8 +33,10 @@ function Falla($t) { Write-Host "ERROR: $t" -ForegroundColor Red; exit 1 }
 # --- 1. Requisitos ---
 Paso 'Requisitos'
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Falla 'No se encuentra docker. Instale/inicie Docker Desktop.' }
-docker info *> $null
-if ($LASTEXITCODE -ne 0) { Falla 'Docker no esta corriendo. Abra Docker Desktop, espere a que diga "Engine running" y repita.' }
+$ErrorActionPreference = 'Continue'   # en PowerShell 5.1 el error de un programa externo no debe abortar antes del mensaje
+cmd /c 'docker info >nul 2>&1'
+$ErrorActionPreference = 'Stop'
+if ($LASTEXITCODE -ne 0) { Falla 'Docker no esta corriendo. Abra Docker Desktop (con sesion iniciada en Windows), espere a que diga "Engine running" y repita.' }
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Falla 'No se encuentra git. Instale Git for Windows (winget install Git.Git) y abra una ventana nueva.' }
 $py = $null
 foreach ($c in 'py', 'python') { if (Get-Command $c -ErrorAction SilentlyContinue) { $py = $c; break } }
