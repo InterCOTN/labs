@@ -18,7 +18,8 @@ iwr -UseBasicParsing https://raw.githubusercontent.com/InterCOTN/labs/main/COTN3
 Evita depender del registro de Greenbone (que a veces devuelve 502 y no deja instalar) y acelera la instalación; además fija la misma versión de imágenes y del feed para todo el grupo.
 
 **Una vez (en tu computadora, con el registro funcionando):** hace falta Docker, Git y Python 3; no hace falta levantar Greenbone ni Wazuh (el script obtiene solo sus archivos). Siempre guarda imágenes `linux/amd64`, aunque lo corras desde un Mac Apple Silicon.
-- Windows: `py scripts\cache-imagenes.py export \\NAS\cotn3515\imagenes`
+- Windows (recomendado, prepara todo: material, `crane`, conexión al NAS con contraseña pedida al momento): `iwr -UseBasicParsing https://raw.githubusercontent.com/InterCOTN/labs/main/COTN3515/lab-environment/scripts/exportar-cache-windows.ps1 -OutFile $env:TEMP\exportar.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\exportar.ps1 -Usuario <cuenta-con-escritura> -Destino \\NAS\cotn3515\imagenes`
+- Windows (manual): `py scripts\cache-imagenes.py export \\NAS\cotn3515\imagenes`
 - macOS (conecta antes el recurso con una cuenta con escritura: Finder → Ir → Conectarse al servidor → `smb://NAS/cotn3515`): `python3 scripts/cache-imagenes.py export /Volumes/cotn3515/imagenes`
 
 Guarda todas las imágenes (laboratorios, Wazuh, Greenbone) como `.tar` con un `imagenes.json` que anota la fecha. Repítelo para refrescar versiones (p. ej. al empezar el semestre).
