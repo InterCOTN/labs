@@ -32,12 +32,14 @@ elif cmd == "up":
     r = subprocess.run(["docker", "compose", "-p", "greenbone", "-f", str(BASE), "-f", str(HERE / "compose.override.yaml"),
                         "config", "--images"], capture_output=True, text=True)
     pendientes = sorted(set(l.strip() for l in r.stdout.splitlines() if l.strip()))
+    if r.returncode or not pendientes:
+        sys.exit("No se pudo obtener la lista de imágenes de Greenbone: " + r.stderr.strip())
     if not os.environ.get("GREENBONE_ACTUALIZAR"):
         # Solo se descargan las que faltan (p. ej. si se cargaron desde la cache del laboratorio, sin tocar el registro).
         # Para traer la version mas reciente de todas: GREENBONE_ACTUALIZAR=1
         pendientes = [i for i in pendientes if subprocess.run(["docker", "image", "inspect", i], capture_output=True).returncode != 0]
-    if r.returncode or not pendientes:
-        sys.exit("No se pudo obtener la lista de imágenes de Greenbone: " + r.stderr.strip())
+    if not pendientes:
+        print("Todas las imágenes de Greenbone ya están en este equipo (cache); no se descarga nada.", flush=True)
     limite = time.time() + 120 * 60
     ronda = 0
     while pendientes:
