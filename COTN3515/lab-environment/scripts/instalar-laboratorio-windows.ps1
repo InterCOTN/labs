@@ -179,6 +179,35 @@ function Ensure-Docker {
     }
     if (-not (Wait-Docker 10)) { throw "Docker no arranco en 10 min. Ultimo error:`n$script:DockerErr" }
 }
+function Reserve-Ports([int[]]$Ports) {
+    # Hyper-V/WinNAT reserva rangos de puertos al azar; si uno cae sobre un puerto del laboratorio, Docker no puede publicarlo
+    # ("An attempt was made to access a socket in a way forbidden by its access permissions"). Se reserva el puerto de forma persistente.
+    $out = (Exec 'netsh' @('interface', 'ipv4', 'show', 'excludedportrange', 'protocol=tcp') -AllowFail).Out
+    $admin = @(); $dyn = @()
+    foreach ($l in ($out -split "`r?`n")) {
+        if ($l -match '^\s*(\d+)\s+(\d+)\s*(\*?)\s*$') {
+            $r = @{ A = [int]$Matches[1]; B = [int]$Matches[2] }
+            if ($Matches[3]) { $admin += , $r } else { $dyn += , $r }
+        }
+    }
+    $need = @()
+    foreach ($pt in $Ports) {
+        $isAdmin = $false; foreach ($r in $admin) { if ($pt -ge $r.A -and $pt -le $r.B) { $isAdmin = $true } }
+        if ($isAdmin) { continue }
+        foreach ($r in $dyn) { if ($pt -ge $r.A -and $pt -le $r.B) { $need += $pt; break } }
+    }
+    if (-not $need) { return }
+    Log ("Puertos del laboratorio dentro de rangos reservados por Windows: {0}. Reservandolos (se reinicia Docker)..." -f ($need -join ', '))
+    Exec 'wsl' @('--shutdown') -AllowFail | Out-Null
+    Get-Process -Name 'Docker Desktop', 'com.docker.backend' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 5
+    Exec 'net' @('stop', 'winnat') -AllowFail | Out-Null
+    foreach ($pt in $need) {
+        $a = Exec 'netsh' @('int', 'ipv4', 'add', 'excludedportrange', 'protocol=tcp', "startport=$pt", 'numberofports=1', 'store=persistent') -AllowFail
+        if ($a.Code -eq 0) { Note "puerto $pt reservado (excludedportrange)" } else { Log "No se pudo reservar el puerto ${pt}: $($a.Out.Trim())" }
+    }
+    Exec 'net' @('start', 'winnat') -AllowFail | Out-Null
+}
 function Compose([string[]]$ComposeArgs, [switch]$AllowFail) {
     Push-Location $Root
     try { Exec 'docker' (@('compose') + $ComposeArgs) -AllowFail:$AllowFail } finally { Pop-Location }
@@ -376,7 +405,10 @@ try {
     }
 
     Step 'wazuh' {
+        Reserve-Ports @(443, 1514, 1515, 9200, 55000)
         Ensure-Docker
+        # Greenbone y Wazuh publican el puerto 443: no pueden estar arriba a la vez (quedaba Greenbone de una corrida anterior).
+        PyRun @('presencial\greenbone\setup.py', 'down') -AllowFail | Out-Null
         $t0 = Get-Date
         $r = PyRun @('presencial\wazuh\setup.py', 'up'); Write-Host $r.Out
         $ok = $false

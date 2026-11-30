@@ -11,7 +11,7 @@ iwr -UseBasicParsing https://raw.githubusercontent.com/InterCOTN/labs/main/COTN3
 - Es repetible: si falla, vuelve a pegar el comando y sigue en el paso que falló.
 - Progreso: `Get-Content C:\ProgramData\COTN3515\resumen.txt`. Registro completo en la misma carpeta. Termina con `INSTALACION COMPLETA`.
 - Con un disco duro mecánico puede tardar varias horas (sobre todo Greenbone). Dejar la computadora encendida y conectada.
-- Estado: probado de cero hasta `INSTALACION COMPLETA` en una PC con SSD NVMe (31 GB de RAM, 16 CPU): Greenbone tardó ~25 min en descargar imágenes y ~33 min en sincronizar el feed (58 min en total); Wazuh y los laboratorios, menos de 1 min cada uno. Pendiente: repetir la prueba en una computadora del laboratorio con disco mecánico.
+- Estado: probado de cero hasta `INSTALACION COMPLETA` en una PC con SSD NVMe (31 GB de RAM, 16 CPU): Greenbone tardó ~25 min en descargar imágenes y ~33 min en sincronizar el feed (58 min en total); Wazuh y los laboratorios, menos de 1 min cada uno. Pendiente: repetir la prueba en una computadora del laboratorio con disco mecánico. En esa computadora aparecieron dos conflictos de puertos que el instalador ahora maneja antes de Wazuh (sin probar todavía): Windows reserva rangos al azar (error en 55000 → se reserva el puerto de forma persistente con `netsh ... excludedportrange`) y Greenbone ocupa el 443 que necesita Wazuh (se baja Greenbone antes).
 - Docker Desktop tiene condiciones de licencia para uso institucional: confirmarlas con TI.
 
 ### Caché de imágenes en el NAS (opcional, recomendado)
