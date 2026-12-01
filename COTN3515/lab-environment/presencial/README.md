@@ -28,5 +28,5 @@ Cada anexo está en `courses/COTN3515/modules/module-0N/labs/`: M2, M4, M6 y M7 
 ## Reproducibilidad
 Nmap, OpenSSL, respaldo, Red Faro y Faro-Vuln dan las mismas respuestas a todos. Greenbone y Wazuh **no**: el feed y las alertas cambian con el tiempo. Para igualar al grupo, el laboratorio distribuye las imágenes y los datos del feed ya descargados (`docker save`/`docker load` o un registro local) y fija su fecha.
 
-## Estado: SIN PROBAR
-Estos archivos se escribieron sin poder descargar las imágenes (el entorno de desarrollo no alcanza esos registros). Antes de usarlos con estudiantes hay que probarlos en una computadora del laboratorio: ver `PRUEBA-INICIAL.md`.
+## Estado: probado con el instalador de Windows
+Wazuh, Greenbone y los laboratorios se levantaron con el instalador (`scripts/instalar-laboratorio-windows.ps1`) en una PC con SSD NVMe y en una computadora del laboratorio con disco mecánico; ver `docs/INSTALACION-WINDOWS.md` para tiempos y notas. Falta la prueba con estudiantes y completar `PRUEBA-INICIAL.md` en lo que no cubre el instalador (por ejemplo, el usuario de solo lectura de Wazuh).
