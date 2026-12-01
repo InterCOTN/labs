@@ -439,7 +439,7 @@ try {
         Note ("greenbone: imagenes descargadas y arrancado en {0} min" -f [math]::Round(((Get-Date) - $t0).TotalMinutes, 1))
         $ok = $false; $quiet = 0
         # Se cuenta por vueltas (no por reloj): si la computadora se suspende, no se da por vencido el plazo.
-        for ($n = 1; $n -le 300 -and -not $ok; $n++) {
+        for ($n = 1; $n -le 600 -and -not $ok; $n++) {
             Start-Sleep -Seconds 60
             $run = (Exec 'docker' @('ps', '--filter', 'name=greenbone-gvmd-1', '--filter', 'status=running', '-q') -AllowFail).Out.Trim()
             if (-not $run) { throw 'El contenedor greenbone-gvmd-1 se detuvo durante la sincronizacion.' }
@@ -447,7 +447,9 @@ try {
                 if (-not (Exec 'docker' @('ps', '--filter', "name=$c", '--filter', 'status=running', '-q') -AllowFail).Out.Trim()) { throw "El scanner se detuvo: $c ya no esta corriendo." }
             }
             $logs = (Exec 'docker' @('logs', 'greenbone-gvmd-1') -AllowFail).Out      # log completo: el mensaje puede quedar lejos del final
-            if ($logs -match 'Data objects feed sync finished') {
+            # gvmd no siempre escribe 'Data objects feed sync finished'. Se acepta ese mensaje o, como alternativa, que los VTs
+            # esten cargados ('Updating VTs in database ... done') y despues termine la sincronizacion de SecInfo.
+            if ($logs -match 'Data objects feed sync finished' -or $logs -match '(?s)Updating VTs in database \.\.\. done.*SecInfo feed sync finished') {
                 $busy = $false
                 foreach ($line in ((Exec 'docker' @('stats', '--no-stream', '--format', '{{.Name}} {{.CPUPerc}}') -AllowFail).Out -split "`r?`n")) {
                     if ($line -match '^greenbone-(gvmd|pg-gvm|ospd-openvas)-1 ([\d\.]+)%' -and [double]$Matches[2] -gt 10) { $busy = $true }
@@ -458,7 +460,7 @@ try {
             Log ("Sincronizando Greenbone... {0} min" -f [math]::Round(((Get-Date) - $t0).TotalMinutes))
         }
         $min = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1)
-        if (-not $ok) { throw "La sincronizacion de Greenbone no termino en 5 h (ultimo estado: revise 'docker logs greenbone-gvmd-1')." }
+        if (-not $ok) { throw "La sincronizacion de Greenbone no termino en 10 h (ultimo estado: revise 'docker logs greenbone-gvmd-1')." }
         Note "greenbone: feed sincronizado ($min min en total)"
         PyRun @('presencial\greenbone\setup.py', 'down') | Out-Null          # sin -v: el feed queda en el disco
         Compose @('-f', 'compose.scan.yaml', 'down', '-v') -AllowFail | Out-Null
