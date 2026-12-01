@@ -117,6 +117,27 @@ def export(dest):
         sys.exit("NO se pudieron guardar: " + ", ".join(fallidas))
 
 
+def _estado_path():
+    base = os.environ.get("PROGRAMDATA") or str(Path.home())
+    return Path(base) / "COTN3515" / "cache-cargada.json"
+
+
+def _estado_leer():
+    try:
+        return json.loads(_estado_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _estado_guardar(d):
+    try:
+        p = _estado_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(d, indent=1), encoding="utf-8")
+    except Exception as ex:
+        print(f"  (aviso) no se pudo guardar el estado local de la cache: {ex}")
+
+
 def importar(src):
     mf = src / MANIFEST
     if not mf.exists():
@@ -124,13 +145,21 @@ def importar(src):
         return 0
     datos = json.loads(mf.read_text(encoding="utf-8"))
     print(f"Cache del {datos.get('fecha')}: {len(datos['imagenes'])} imagenes.")
+    # El id de una imagen puede cambiar entre equipos (almacen classic vs containerd), asi que ademas de comparar el id
+    # se recuerda localmente que este archivo de la cache (ref + tamano + fecha) ya se cargo y la imagen sigue existiendo.
+    estado = _estado_leer()
     for e in datos["imagenes"]:
-        if e["id"] and image_id(e["ref"]) == e["id"]:
+        clave = f"{e['ref']}|{e['bytes']}|{datos.get('fecha')}"
+        actual = image_id(e["ref"])
+        if actual and ((e["id"] and actual == e["id"]) or estado.get(e["ref"]) == clave):
             print(f"  ya esta: {e['ref']}")
             continue
         print(f"  cargando: {e['ref']} ({e['bytes'] / 1e6:.0f} MB)", flush=True)
         if run("docker", "load", "-i", str(src / e["tar"])).returncode != 0:
             print("    (aviso) no se pudo cargar; se bajara del registro")
+        elif image_id(e["ref"]):
+            estado[e["ref"]] = clave
+            _estado_guardar(estado)
     faltan = [e["ref"] for e in datos["imagenes"] if image_id(e["ref"]) is None]
     if faltan:
         print("Sin cargar (se bajaran del registro): " + ", ".join(faltan))
